@@ -214,6 +214,142 @@
             font-size: 14px;
         }
 
+        .train-row {
+            cursor: pointer;
+            transition: background 160ms ease;
+        }
+
+        .train-row:hover,
+        .train-row:focus {
+            background: #fafbfc;
+            outline: none;
+        }
+
+        .train-row.is-open {
+            background: #fff8fa;
+        }
+
+        .train-row td:first-child {
+            border-left: 4px solid var(--service-color, var(--keikyu-red));
+        }
+
+        .service-wing {
+            --service-color: #c8102e;
+        }
+
+        .service-ltd {
+            --service-color: #e48a00;
+        }
+
+        .service-fast {
+            --service-color: #0072ce;
+        }
+
+        .service-limited {
+            --service-color: #7a3e9d;
+        }
+
+        .service-local {
+            --service-color: #00a651;
+        }
+
+        .chevron {
+            display: inline-block;
+            margin-left: 8px;
+            color: var(--muted);
+            transition: transform 180ms ease;
+        }
+
+        .train-row.is-open .chevron {
+            transform: rotate(180deg);
+        }
+
+        .route-row td {
+            background: #f8f9fb;
+            padding: 18px;
+            white-space: normal;
+        }
+
+        .route-panel {
+            --route-color: var(--service-color, var(--keikyu-red));
+            overflow-x: auto;
+        }
+
+        .route-header {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .route-header strong {
+            color: var(--route-color);
+            font-size: 14px;
+        }
+
+        .route-header span {
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .route-list {
+            display: grid;
+            grid-auto-columns: minmax(92px, 1fr);
+            grid-auto-flow: column;
+            min-width: max-content;
+            position: relative;
+            padding: 8px 0 4px;
+        }
+
+        .route-list::before {
+            content: "";
+            position: absolute;
+            top: 22px;
+            right: 46px;
+            left: 46px;
+            height: 3px;
+            background: linear-gradient(90deg, var(--route-color), color-mix(in srgb, var(--route-color) 35%, white));
+        }
+
+        .route-stop {
+            min-width: 92px;
+            text-align: center;
+            position: relative;
+            z-index: 1;
+        }
+
+        .route-dot {
+            width: 13px;
+            height: 13px;
+            margin: 0 auto 9px;
+            border: 3px solid white;
+            border-radius: 50%;
+            background: var(--route-color);
+            box-shadow: 0 0 0 2px var(--route-color);
+        }
+
+        .route-stop-name {
+            min-height: 34px;
+            color: var(--ink);
+            font-size: 12px;
+            font-weight: 800;
+            line-height: 1.25;
+        }
+
+        .route-time {
+            color: var(--route-color);
+            font-size: 13px;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .route-time-sub {
+            color: var(--muted);
+            font-size: 10px;
+            margin-top: 2px;
+        }
+
         .time-main {
             color: var(--ink);
             font-size: 17px;
@@ -383,6 +519,72 @@
             return "着発区別なし";
         }
 
+        function getServiceClass(name) {
+            if (name.includes("ウィング")) return "service-wing";
+            if (name.includes("快特")) return "service-fast";
+            if (name.includes("特急")) return "service-limited";
+            if (name.includes("急行")) return "service-ltd";
+            return "service-local";
+        }
+
+        function toggleRoute(row, entry) {
+            const isOpen = row.classList.toggle("is-open");
+            const existing = row.nextElementSibling;
+            if (existing && existing.classList.contains("route-row")) {
+                existing.remove();
+            }
+            if (!isOpen) return;
+
+            const route = KEIKYU_TIMETABLE.routes[`${dayTypeSelect.value}:${entry.train}`];
+            const routeRow = document.createElement("tr");
+            routeRow.className = "route-row";
+            const routeCell = document.createElement("td");
+            routeCell.colSpan = 5;
+
+            if (!route) {
+                routeCell.innerHTML = "<strong>停車駅データがありません</strong>";
+            } else {
+                const serviceClass = getServiceClass(route.name);
+                const stops = route.stops.map((stop) => {
+                    let time = stop.plain || stop.arrival || stop.departure || "";
+                    let detail = "";
+                    if (stop.arrival && stop.departure) {
+                        detail = `着${stop.arrival} 発${stop.departure}`;
+                        time = stop.departure;
+                    } else if (stop.arrival) {
+                        detail = "到着";
+                        time = stop.arrival;
+                    } else if (stop.departure) {
+                        detail = "発車";
+                        time = stop.departure;
+                    } else {
+                        detail = "時刻";
+                    }
+                    return `
+                        <div class="route-stop">
+                            <div class="route-dot"></div>
+                            <div class="route-stop-name">${stop.station}</div>
+                            <div class="route-time">${time}</div>
+                            <div class="route-time-sub">${detail}</div>
+                        </div>
+                    `;
+                }).join("");
+
+                routeCell.innerHTML = `
+                    <div class="route-panel ${serviceClass}">
+                        <div class="route-header">
+                            <strong>${entry.train} ${route.name || "列車"}</strong>
+                            <span>停車駅 ${route.stops.length}駅</span>
+                        </div>
+                        <div class="route-list">${stops}</div>
+                    </div>
+                `;
+            }
+
+            routeRow.append(routeCell);
+            row.after(routeRow);
+        }
+
         searchForm.addEventListener("submit", (event) => {
             event.preventDefault();
             const station = findStation(stationInput.value);
@@ -410,19 +612,32 @@
             emptyState.hidden = true;
             entries.forEach((entry) => {
                 const row = document.createElement("tr");
+                row.className = `train-row ${getServiceClass(entry.name)}`;
+                row.tabIndex = 0;
+                row.setAttribute("aria-expanded", "false");
                 const timeCell = document.createElement("td");
                 const trainCell = document.createElement("td");
                 const nameCell = document.createElement("td");
                 const destinationCell = document.createElement("td");
                 const remarkCell = document.createElement("td");
 
-                timeCell.innerHTML = `<div class="time-main">${entry.time}</div>`;
+                timeCell.innerHTML = `<div class="time-main">${entry.time}<span class="chevron">⌄</span></div>`;
                 trainCell.textContent = entry.train;
                 nameCell.textContent = entry.name || "-";
                 destinationCell.textContent = entry.destination;
                 remarkCell.textContent = buildRemark(entry);
 
                 row.append(timeCell, trainCell, nameCell, destinationCell, remarkCell);
+                row.addEventListener("click", () => {
+                    toggleRoute(row, entry);
+                    row.setAttribute("aria-expanded", String(row.classList.contains("is-open")));
+                });
+                row.addEventListener("keydown", (event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        row.click();
+                    }
+                });
                 timetableBody.append(row);
             });
         });
