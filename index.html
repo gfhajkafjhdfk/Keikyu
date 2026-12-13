@@ -262,6 +262,15 @@
             --service-color: #66717d;
         }
 
+        .reservation-link {
+            display: inline-block;
+            margin-top: 5px;
+            color: #66b3e8;
+            font-size: 11px;
+            line-height: 1.5;
+            text-decoration: underline;
+        }
+
         .chevron {
             display: inline-block;
             margin-left: 8px;
@@ -303,37 +312,40 @@
         }
 
         .route-list {
-            display: grid;
-            grid-template-columns: repeat(6, minmax(0, 1fr));
-            gap: 14px 8px;
-            padding: 8px 0 4px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            padding: 4px 0;
+        }
+
+        .route-list::before {
+            content: "";
+            position: absolute;
+            top: 22px;
+            bottom: 22px;
+            left: 90px;
+            width: 2px;
+            background: var(--route-color);
+            opacity: 0.7;
         }
 
         .route-stop {
             min-width: 0;
-            min-height: 92px;
-            text-align: center;
+            min-height: 52px;
+            display: grid;
+            grid-template-columns: 80px 20px minmax(100px, 1fr) 90px;
+            align-items: center;
             position: relative;
-        }
-
-        .route-stop::after {
-            content: "";
-            position: absolute;
-            top: 22px;
-            bottom: 0;
-            left: 50%;
-            width: 2px;
-            background: var(--route-color);
-            opacity: 0.75;
-            transform: translateX(-1px);
         }
 
         .route-dot {
             position: relative;
             z-index: 2;
+            grid-column: 2;
+            grid-row: 1;
             width: 13px;
             height: 13px;
-            margin: 0 auto 9px;
+            margin: 0 auto;
             border: 3px solid white;
             border-radius: 50%;
             background: var(--route-color);
@@ -343,9 +355,10 @@
         .route-stop-name {
             position: relative;
             z-index: 2;
-            min-height: 34px;
+            grid-column: 3;
+            grid-row: 1;
             color: var(--ink);
-            font-size: 12px;
+            font-size: 14px;
             font-weight: 800;
             line-height: 1.25;
         }
@@ -353,8 +366,10 @@
         .route-time {
             position: relative;
             z-index: 2;
+            grid-column: 1;
+            grid-row: 1;
             color: var(--route-color);
-            font-size: 13px;
+            font-size: 14px;
             font-weight: 800;
             font-variant-numeric: tabular-nums;
         }
@@ -362,9 +377,11 @@
         .route-time-sub {
             position: relative;
             z-index: 2;
+            grid-column: 4;
+            grid-row: 1;
             color: var(--muted);
-            font-size: 10px;
-            margin-top: 2px;
+            font-size: 11px;
+            text-align: right;
         }
 
         .time-main {
@@ -421,8 +438,16 @@
                 flex-direction: column;
             }
 
-            .route-list {
-                grid-template-columns: repeat(3, minmax(0, 1fr));
+            .route-list::before {
+                left: 69px;
+            }
+
+            .route-stop {
+                grid-template-columns: 60px 18px minmax(90px, 1fr);
+            }
+
+            .route-time-sub {
+                display: none;
             }
 
             th,
@@ -559,6 +584,13 @@
             return "service-local";
         }
 
+        function isExcludedEntry(dayType, entry) {
+            if (dayType !== "平日") return false;
+            if (entry.name === "特急" && entry.train === "2021H") return true;
+            if (entry.name === "快特" && entry.train === "1813A") return true;
+            return false;
+        }
+
         function getDisplayName(entry) {
             if (!entry.name) return "列車";
             if (entry.name.includes("ウィング") || /[A-Za-z]/.test(entry.name)) {
@@ -627,7 +659,7 @@
                 routeCell.innerHTML = `
                     <div class="route-panel ${serviceClass}">
                         <div class="route-header">
-                            <strong>${getDisplayName(entry)}</strong>
+                            <strong>${getDisplayName(entry)}${entry.name.includes("ウィング") ? '<br><span class="reservation-link">予約制・300円・<a href="https://kquick.keikyu.co.jp/pc/ticket/stock/mwticket" target="_blank" rel="noopener noreferrer">予約サイトはこちら</a></span>' : ""}</strong>
                             <span>停車駅 ${route.stops.length}駅</span>
                         </div>
                         <div class="route-list">${stops}</div>
@@ -655,7 +687,8 @@
 
             const dayType = dayTypeSelect.value;
             const entries = (KEIKYU_TIMETABLE.timetable[dayType][station] || [])
-                .filter((entry) => !isTerminalEntry(station, entry));
+                .filter((entry) => !isTerminalEntry(station, entry))
+                .filter((entry) => !isExcludedEntry(dayType, entry));
             resultsTitle.textContent = `${station}駅 ${directionSelect.value}（${dayType}）`;
             timetableBody.replaceChildren();
 
@@ -678,7 +711,11 @@
 
                 timeCell.innerHTML = `<div class="time-main">${entry.time}<span class="chevron">⌄</span></div>`;
                 nameCell.className = "service-name";
-                nameCell.textContent = getDisplayName(entry);
+                if (entry.name.includes("ウィング")) {
+                    nameCell.innerHTML = `${getDisplayName(entry)}<br><span>予約制・300円</span><br><a class="reservation-link" href="https://kquick.keikyu.co.jp/pc/ticket/stock/mwticket" target="_blank" rel="noopener noreferrer">予約サイトはこちら</a>`;
+                } else {
+                    nameCell.textContent = getDisplayName(entry);
+                }
                 destinationCell.textContent = entry.destination;
                 remarkCell.textContent = isOriginEntry(station, entry)
                     ? "当駅始発"
