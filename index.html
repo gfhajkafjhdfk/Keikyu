@@ -544,11 +544,21 @@
         const timetableBody = document.querySelector("#timetable-body");
         const stationDatalist = document.querySelector("#stations");
 
-        KEIKYU_TIMETABLE.stations.forEach((station) => {
-            const option = document.createElement("option");
-            option.value = station;
-            stationDatalist.append(option);
-        });
+        const stationUpboundOrder = [
+            "三崎口", "三浦海岸", "津久井浜", "京急長沢", "ＹＲＰ野比",
+            "京急久里浜", "北久里浜", "京急大津", "新大津", "馬堀海岸",
+            "堀ノ内", "横須賀中央", "汐入", "浦賀", "追浜", "金沢八景",
+            "金沢文庫", "上大岡", "戸部", "横浜", "泉岳寺", "神奈川新町",
+            "京急川崎", "京急蒲田", "平和島", "青物横丁", "品川"
+        ];
+
+        [...KEIKYU_TIMETABLE.stations]
+            .sort((a, b) => stationUpboundOrder.indexOf(a) - stationUpboundOrder.indexOf(b))
+            .forEach((station) => {
+                const option = document.createElement("option");
+                option.value = station;
+                stationDatalist.append(option);
+            });
 
         function normalizeStation(value) {
             return value.trim().replace(/駅$/, "");
@@ -599,6 +609,21 @@
             const suffix = entry.train.match(/(\d{2})[A-Za-z]?$/);
             const number = suffix ? suffix[1] : entry.train;
             return `${entry.name.replace(/[A-Za-z]/g, "")}${number}号`;
+        }
+
+        function isWingSeatEntry(dayType, entry) {
+            if (entry.name.includes("ウィング") && entry.destination !== "京急久里浜") return true;
+            return dayType === "平日" &&
+                entry.name === "快特" &&
+                entry.destination !== "京急久里浜" &&
+                /05[A-Za-z]?$/.test(entry.train) &&
+                entry.train !== "905A";
+        }
+
+        function getReservationUrl(entry) {
+            return entry.name.includes("ウィング")
+                ? "https://kquick.keikyu.co.jp/pc/ticket/stock/mwticket"
+                : "https://kquick.keikyu.co.jp/pc/ticket/stock/wsticket";
         }
 
         function isTerminalEntry(station, entry) {
@@ -659,7 +684,7 @@
                 routeCell.innerHTML = `
                     <div class="route-panel ${serviceClass}">
                         <div class="route-header">
-                            <strong>${getDisplayName(entry)}${entry.name.includes("ウィング") ? '<br><span class="reservation-link">予約制・300円・<a href="https://kquick.keikyu.co.jp/pc/ticket/stock/mwticket" target="_blank" rel="noopener noreferrer">予約サイトはこちら</a></span>' : ""}</strong>
+                            <strong>${getDisplayName(entry)}${isWingSeatEntry(dayTypeSelect.value, entry) ? `<br><span class="reservation-link">予約制・300円・<a href="${getReservationUrl(entry)}" target="_blank" rel="noopener noreferrer">予約サイトはこちら</a></span>` : ""}</strong>
                             <span>停車駅 ${route.stops.length}駅</span>
                         </div>
                         <div class="route-list">${stops}</div>
@@ -711,8 +736,8 @@
 
                 timeCell.innerHTML = `<div class="time-main">${entry.time}<span class="chevron">⌄</span></div>`;
                 nameCell.className = "service-name";
-                if (entry.name.includes("ウィング")) {
-                    nameCell.innerHTML = `${getDisplayName(entry)}<br><span>予約制・300円</span><br><a class="reservation-link" href="https://kquick.keikyu.co.jp/pc/ticket/stock/mwticket" target="_blank" rel="noopener noreferrer">予約サイトはこちら</a>`;
+                if (isWingSeatEntry(dayType, entry)) {
+                    nameCell.innerHTML = `${getDisplayName(entry)}<br><span>予約制・300円・一部特別車【ウィングシート】</span><br><a class="reservation-link" href="${getReservationUrl(entry)}" target="_blank" rel="noopener noreferrer">予約サイトはこちら</a>`;
                 } else {
                     nameCell.textContent = getDisplayName(entry);
                 }
