@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#c8102e">
+    <title>京急2100形 時刻表ナビ</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --keikyu-red: #c8102e;
+            --ink: #20232a;
+            --muted: #68717d;
+            --line: #e4e7eb;
+            --surface: #ffffff;
+            --background: #f5f6f8;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            min-width: 320px;
+            margin: 0;
+            background: var(--background);
+            color: var(--ink);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans JP", sans-serif;
+        }
+
+        header {
+            background: var(--keikyu-red);
+            color: white;
+        }
+
+        .header-inner,
+        main {
+            width: min(100% - 32px, 960px);
+            margin: 0 auto;
+        }
+
+        .header-inner {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            min-height: 76px;
+        }
+
+        .train-mark {
+            display: grid;
+            width: 42px;
+            height: 42px;
+            place-items: center;
+            border: 2px solid white;
+            border-radius: 50%;
+            font-size: 13px;
+            font-weight: 800;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 19px;
+            letter-spacing: 0.04em;
+        }
+
+        header p {
+            margin: 3px 0 0;
+            color: #ffe3e7;
+            font-size: 12px;
+        }
+
+        main {
+            padding: 32px 0 56px;
+        }
+
+        .intro {
+            margin-bottom: 22px;
+        }
+
+        .intro h2 {
+            margin: 0 0 8px;
+            font-size: clamp(22px, 5vw, 29px);
+        }
+
+        .intro p {
+            margin: 0;
+            color: var(--muted);
+            line-height: 1.7;
+        }
+
+        .card {
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            background: var(--surface);
+            box-shadow: 0 4px 16px rgb(25 35 45 / 4%);
+        }
+
+        .search-card {
+            padding: 22px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: minmax(180px, 1.5fr) minmax(160px, 1fr) minmax(140px, 0.8fr);
+            gap: 16px;
+            align-items: end;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 7px;
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        input,
+        select,
+        button {
+            width: 100%;
+            min-height: 46px;
+            border-radius: 8px;
+            font: inherit;
+        }
+
+        input,
+        select {
+            border: 1px solid #cbd1d8;
+            background: white;
+            padding: 0 12px;
+            color: var(--ink);
+        }
+
+        input:focus,
+        select:focus {
+            border-color: var(--keikyu-red);
+            outline: 3px solid rgb(200 16 46 / 14%);
+        }
+
+        .button-row {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 18px;
+        }
+
+        button {
+            width: auto;
+            min-width: 160px;
+            border: 0;
+            background: var(--keikyu-red);
+            color: white;
+            cursor: pointer;
+            font-weight: 700;
+            padding: 0 20px;
+        }
+
+        button:hover {
+            background: #a90d27;
+        }
+
+        .results {
+            margin-top: 24px;
+            overflow: hidden;
+        }
+
+        .results-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            border-bottom: 1px solid var(--line);
+            padding: 18px 22px;
+        }
+
+        .results-heading h3 {
+            margin: 0;
+            font-size: 18px;
+        }
+
+        .service-badge {
+            border-radius: 999px;
+            background: #fff0f2;
+            color: var(--keikyu-red);
+            font-size: 12px;
+            font-weight: 700;
+            padding: 6px 10px;
+            white-space: nowrap;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        th,
+        td {
+            border-bottom: 1px solid var(--line);
+            padding: 13px 18px;
+            white-space: nowrap;
+        }
+
+        th {
+            background: #fafbfc;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        td {
+            font-size: 14px;
+        }
+
+        .empty-state {
+            padding: 34px 20px;
+            color: var(--muted);
+            text-align: center;
+            line-height: 1.7;
+        }
+
+        .empty-state strong {
+            display: block;
+            margin-bottom: 6px;
+            color: var(--ink);
+            font-size: 15px;
+        }
+
+        .note {
+            margin: 14px 2px 0;
+            color: var(--muted);
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        @media (max-width: 680px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+                gap: 14px;
+            }
+
+            .search-card {
+                padding: 18px;
+            }
+
+            .button-row button {
+                width: 100%;
+            }
+
+            .results-heading {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="header-inner">
+            <div class="train-mark" aria-hidden="true">2100</div>
+            <div>
+                <h1>京急2100形 時刻表ナビ</h1>
+                <p>駅・方面・曜日から時刻表を検索</p>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <section class="intro" aria-labelledby="page-title">
+            <h2 id="page-title">駅の時刻表を調べる</h2>
+            <p>駅名と条件を選ぶと、京急2100形の時刻表を確認できます。</p>
+        </section>
+
+        <form class="card search-card" id="search-form">
+            <div class="form-grid">
+                <div>
+                    <label for="station">駅名</label>
+                    <input id="station" name="station" type="text" list="stations"
+                        placeholder="駅名を入力" autocomplete="off" required>
+                    <datalist id="stations">
+                        <option value="品川">
+                        <option value="京急蒲田">
+                        <option value="横浜">
+                        <option value="横須賀中央">
+                        <option value="三崎口">
+                    </datalist>
+                </div>
+                <div>
+                    <label for="direction">方面</label>
+                    <select id="direction" name="direction">
+                        <option value="上り">上り</option>
+                        <option value="下り">下り</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="day-type">曜日</label>
+                    <select id="day-type" name="dayType">
+                        <option value="平日">平日</option>
+                        <option value="土曜・休日">土曜・休日</option>
+                    </select>
+                </div>
+            </div>
+            <div class="button-row">
+                <button type="submit">時刻表を検索</button>
+            </div>
+        </form>
+
+        <section class="card results" aria-labelledby="results-title" aria-live="polite">
+            <div class="results-heading">
+                <h3 id="results-title">駅を選択してください</h3>
+                <span class="service-badge">京急2100形</span>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">発車時刻</th>
+                            <th scope="col">列車種別</th>
+                            <th scope="col">行先</th>
+                            <th scope="col">備考</th>
+                        </tr>
+                    </thead>
+                    <tbody id="timetable-body"></tbody>
+                </table>
+                <div class="empty-state" id="empty-state">
+                    <strong>時刻表を表示します</strong>
+                    駅名・方面・曜日を選んで検索してください。
+                </div>
+            </div>
+        </section>
+        <p class="note">※ 時刻表データは未設定です。実際の運行情報を確認できるデータを接続すると、検索結果が表示されます。</p>
+    </main>
+
+    <script>
+        const searchForm = document.querySelector("#search-form");
+        const stationInput = document.querySelector("#station");
+        const directionSelect = document.querySelector("#direction");
+        const dayTypeSelect = document.querySelector("#day-type");
+        const resultsTitle = document.querySelector("#results-title");
+        const emptyState = document.querySelector("#empty-state");
+
+        searchForm.addEventListener("submit", (event) => {
+            event.preventDefault();
+            const station = stationInput.value.trim();
+
+            if (!station) {
+                stationInput.focus();
+                return;
+            }
+
+            resultsTitle.textContent = `${station}駅 ${directionSelect.value}（${dayTypeSelect.value}）`;
+            emptyState.innerHTML = "<strong>時刻表データはまだありません</strong>データを接続すると、この駅の発車時刻がここに表示されます。";
+        });
+    </script>
+</body>
+</html>
