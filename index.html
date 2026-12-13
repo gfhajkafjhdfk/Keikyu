@@ -233,24 +233,33 @@
             border-left: 4px solid var(--service-color, var(--keikyu-red));
         }
 
+        .train-row .service-name {
+            color: var(--service-color, var(--ink));
+            font-weight: 800;
+        }
+
         .service-wing {
-            --service-color: #c8102e;
+            --service-color: #66b3e8;
         }
 
         .service-ltd {
-            --service-color: #e48a00;
+            --service-color: #66717d;
         }
 
         .service-fast {
-            --service-color: #0072ce;
+            --service-color: #008a3c;
         }
 
         .service-limited {
+            --service-color: #d20a32;
+        }
+
+        .service-transition {
             --service-color: #7a3e9d;
         }
 
         .service-local {
-            --service-color: #00a651;
+            --service-color: #66717d;
         }
 
         .chevron {
@@ -272,7 +281,7 @@
 
         .route-panel {
             --route-color: var(--service-color, var(--keikyu-red));
-            overflow-x: auto;
+            width: 100%;
         }
 
         .route-header {
@@ -295,31 +304,33 @@
 
         .route-list {
             display: grid;
-            grid-auto-columns: minmax(92px, 1fr);
-            grid-auto-flow: column;
-            min-width: max-content;
-            position: relative;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 14px 8px;
             padding: 8px 0 4px;
         }
 
-        .route-list::before {
+        .route-stop {
+            min-width: 0;
+            min-height: 92px;
+            text-align: center;
+            position: relative;
+        }
+
+        .route-stop::after {
             content: "";
             position: absolute;
             top: 22px;
-            right: 46px;
-            left: 46px;
-            height: 3px;
-            background: linear-gradient(90deg, var(--route-color), color-mix(in srgb, var(--route-color) 35%, white));
-        }
-
-        .route-stop {
-            min-width: 92px;
-            text-align: center;
-            position: relative;
-            z-index: 1;
+            bottom: 0;
+            left: 50%;
+            width: 2px;
+            background: var(--route-color);
+            opacity: 0.75;
+            transform: translateX(-1px);
         }
 
         .route-dot {
+            position: relative;
+            z-index: 2;
             width: 13px;
             height: 13px;
             margin: 0 auto 9px;
@@ -330,6 +341,8 @@
         }
 
         .route-stop-name {
+            position: relative;
+            z-index: 2;
             min-height: 34px;
             color: var(--ink);
             font-size: 12px;
@@ -338,6 +351,8 @@
         }
 
         .route-time {
+            position: relative;
+            z-index: 2;
             color: var(--route-color);
             font-size: 13px;
             font-weight: 800;
@@ -345,6 +360,8 @@
         }
 
         .route-time-sub {
+            position: relative;
+            z-index: 2;
             color: var(--muted);
             font-size: 10px;
             margin-top: 2px;
@@ -403,6 +420,21 @@
                 align-items: flex-start;
                 flex-direction: column;
             }
+
+            .route-list {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+
+            th,
+            td {
+                padding: 11px 8px;
+            }
+
+            th:nth-child(4),
+            td:nth-child(4) {
+                max-width: 92px;
+                white-space: normal;
+            }
         }
     </style>
 </head>
@@ -460,7 +492,6 @@
                     <thead>
                         <tr>
                             <th scope="col">時刻</th>
-                            <th scope="col">列車番号</th>
                             <th scope="col">種別・列車名</th>
                             <th scope="col">行先</th>
                             <th scope="col">備考</th>
@@ -521,10 +552,33 @@
 
         function getServiceClass(name) {
             if (name.includes("ウィング")) return "service-wing";
+            if (name.includes("特急→快特")) return "service-transition";
             if (name.includes("快特")) return "service-fast";
             if (name.includes("特急")) return "service-limited";
             if (name.includes("急行")) return "service-ltd";
             return "service-local";
+        }
+
+        function getDisplayName(entry) {
+            if (!entry.name) return "列車";
+            if (entry.name.includes("ウィング") || /[A-Za-z]/.test(entry.name)) {
+                return entry.name;
+            }
+            const suffix = entry.train.match(/(\d{2})[A-Za-z]?$/);
+            const number = suffix ? suffix[1] : entry.train;
+            return `${entry.name.replace(/[A-Za-z]/g, "")}${number}号`;
+        }
+
+        function isTerminalEntry(station, entry) {
+            const route = KEIKYU_TIMETABLE.routes[`${dayTypeSelect.value}:${entry.train}`];
+            if (!route || !route.stops || route.stops.length === 0) return false;
+            return route.stops[route.stops.length - 1].station === station;
+        }
+
+        function isOriginEntry(station, entry) {
+            const route = KEIKYU_TIMETABLE.routes[`${dayTypeSelect.value}:${entry.train}`];
+            if (!route || !route.stops || route.stops.length === 0) return false;
+            return route.stops[0].station === station;
         }
 
         function toggleRoute(row, entry) {
@@ -539,7 +593,7 @@
             const routeRow = document.createElement("tr");
             routeRow.className = "route-row";
             const routeCell = document.createElement("td");
-            routeCell.colSpan = 5;
+            routeCell.colSpan = 4;
 
             if (!route) {
                 routeCell.innerHTML = "<strong>停車駅データがありません</strong>";
@@ -573,7 +627,7 @@
                 routeCell.innerHTML = `
                     <div class="route-panel ${serviceClass}">
                         <div class="route-header">
-                            <strong>${entry.train} ${route.name || "列車"}</strong>
+                            <strong>${getDisplayName(entry)}</strong>
                             <span>停車駅 ${route.stops.length}駅</span>
                         </div>
                         <div class="route-list">${stops}</div>
@@ -581,6 +635,7 @@
                 `;
             }
 
+            routeCell.colSpan = 4;
             routeRow.append(routeCell);
             row.after(routeRow);
         }
@@ -599,7 +654,8 @@
             }
 
             const dayType = dayTypeSelect.value;
-            const entries = KEIKYU_TIMETABLE.timetable[dayType][station] || [];
+            const entries = (KEIKYU_TIMETABLE.timetable[dayType][station] || [])
+                .filter((entry) => !isTerminalEntry(station, entry));
             resultsTitle.textContent = `${station}駅 ${directionSelect.value}（${dayType}）`;
             timetableBody.replaceChildren();
 
@@ -616,18 +672,19 @@
                 row.tabIndex = 0;
                 row.setAttribute("aria-expanded", "false");
                 const timeCell = document.createElement("td");
-                const trainCell = document.createElement("td");
                 const nameCell = document.createElement("td");
                 const destinationCell = document.createElement("td");
                 const remarkCell = document.createElement("td");
 
                 timeCell.innerHTML = `<div class="time-main">${entry.time}<span class="chevron">⌄</span></div>`;
-                trainCell.textContent = entry.train;
-                nameCell.textContent = entry.name || "-";
+                nameCell.className = "service-name";
+                nameCell.textContent = getDisplayName(entry);
                 destinationCell.textContent = entry.destination;
-                remarkCell.textContent = buildRemark(entry);
+                remarkCell.textContent = isOriginEntry(station, entry)
+                    ? "当駅始発"
+                    : buildRemark(entry);
 
-                row.append(timeCell, trainCell, nameCell, destinationCell, remarkCell);
+                row.append(timeCell, nameCell, destinationCell, remarkCell);
                 row.addEventListener("click", () => {
                     toggleRoute(row, entry);
                     row.setAttribute("aria-expanded", String(row.classList.contains("is-open")));
