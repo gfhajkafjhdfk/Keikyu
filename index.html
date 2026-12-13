@@ -214,6 +214,20 @@
             font-size: 14px;
         }
 
+        .time-main {
+            color: var(--ink);
+            font-size: 17px;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .time-detail,
+        .train-detail {
+            color: var(--muted);
+            font-size: 12px;
+            margin-top: 3px;
+        }
+
         .empty-state {
             padding: 34px 20px;
             color: var(--muted);
@@ -279,26 +293,19 @@
                     <label for="station">駅名</label>
                     <input id="station" name="station" type="text" list="stations"
                         placeholder="駅名を入力" autocomplete="off" required>
-                    <datalist id="stations">
-                        <option value="品川">
-                        <option value="京急蒲田">
-                        <option value="横浜">
-                        <option value="横須賀中央">
-                        <option value="三崎口">
-                    </datalist>
+                    <datalist id="stations"></datalist>
                 </div>
                 <div>
                     <label for="direction">方面</label>
                     <select id="direction" name="direction">
                         <option value="上り">上り</option>
-                        <option value="下り">下り</option>
                     </select>
                 </div>
                 <div>
                     <label for="day-type">曜日</label>
                     <select id="day-type" name="dayType">
                         <option value="平日">平日</option>
-                        <option value="土曜・休日">土曜・休日</option>
+                        <option value="土休日">土休日</option>
                     </select>
                 </div>
             </div>
@@ -316,8 +323,9 @@
                 <table>
                     <thead>
                         <tr>
-                            <th scope="col">発車時刻</th>
-                            <th scope="col">列車種別</th>
+                            <th scope="col">時刻</th>
+                            <th scope="col">列車番号</th>
+                            <th scope="col">種別・列車名</th>
                             <th scope="col">行先</th>
                             <th scope="col">備考</th>
                         </tr>
@@ -330,9 +338,10 @@
                 </div>
             </div>
         </section>
-        <p class="note">※ 時刻表データは未設定です。実際の運行情報を確認できるデータを接続すると、検索結果が表示されます。</p>
+        <p class="note">※ 京急2100形（2ドア）上り列車・平日2026年11月24日改正／土休日2026年11月21日改正の掲載データです。</p>
     </main>
 
+    <script src="timetable.js"></script>
     <script>
         const searchForm = document.querySelector("#search-form");
         const stationInput = document.querySelector("#station");
@@ -340,18 +349,82 @@
         const dayTypeSelect = document.querySelector("#day-type");
         const resultsTitle = document.querySelector("#results-title");
         const emptyState = document.querySelector("#empty-state");
+        const timetableBody = document.querySelector("#timetable-body");
+        const stationDatalist = document.querySelector("#stations");
+
+        KEIKYU_TIMETABLE.stations.forEach((station) => {
+            const option = document.createElement("option");
+            option.value = station;
+            stationDatalist.append(option);
+        });
+
+        function normalizeStation(value) {
+            return value.trim().replace(/駅$/, "");
+        }
+
+        function findStation(value) {
+            const normalized = normalizeStation(value);
+            return KEIKYU_TIMETABLE.stations.find((station) =>
+                station === normalized ||
+                station.replace(/駅$/, "") === normalized
+            );
+        }
+
+        function buildRemark(entry) {
+            if (entry.arrival && entry.departure) {
+                return `着 ${entry.arrival} ／ 発 ${entry.departure}`;
+            }
+            if (entry.arrival) {
+                return `到着 ${entry.arrival}`;
+            }
+            if (entry.departure) {
+                return `発車 ${entry.departure}`;
+            }
+            return "着発区別なし";
+        }
 
         searchForm.addEventListener("submit", (event) => {
             event.preventDefault();
-            const station = stationInput.value.trim();
+            const station = findStation(stationInput.value);
 
             if (!station) {
+                resultsTitle.textContent = "該当駅がありません";
+                timetableBody.replaceChildren();
+                emptyState.hidden = false;
+                emptyState.innerHTML = "<strong>駅名を確認してください</strong>候補から駅を選択してください。";
                 stationInput.focus();
                 return;
             }
 
-            resultsTitle.textContent = `${station}駅 ${directionSelect.value}（${dayTypeSelect.value}）`;
-            emptyState.innerHTML = "<strong>時刻表データはまだありません</strong>データを接続すると、この駅の発車時刻がここに表示されます。";
+            const dayType = dayTypeSelect.value;
+            const entries = KEIKYU_TIMETABLE.timetable[dayType][station] || [];
+            resultsTitle.textContent = `${station}駅 ${directionSelect.value}（${dayType}）`;
+            timetableBody.replaceChildren();
+
+            if (entries.length === 0) {
+                emptyState.hidden = false;
+                emptyState.innerHTML = "<strong>掲載列車がありません</strong>この曜日・駅には該当する2100形上り列車がありません。";
+                return;
+            }
+
+            emptyState.hidden = true;
+            entries.forEach((entry) => {
+                const row = document.createElement("tr");
+                const timeCell = document.createElement("td");
+                const trainCell = document.createElement("td");
+                const nameCell = document.createElement("td");
+                const destinationCell = document.createElement("td");
+                const remarkCell = document.createElement("td");
+
+                timeCell.innerHTML = `<div class="time-main">${entry.time}</div>`;
+                trainCell.textContent = entry.train;
+                nameCell.textContent = entry.name || "-";
+                destinationCell.textContent = entry.destination;
+                remarkCell.textContent = buildRemark(entry);
+
+                row.append(timeCell, trainCell, nameCell, destinationCell, remarkCell);
+                timetableBody.append(row);
+            });
         });
     </script>
 </body>
