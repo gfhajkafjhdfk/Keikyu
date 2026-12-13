@@ -242,8 +242,12 @@
             --service-color: #66b3e8;
         }
 
+        .service-evening-wing {
+            --service-color: #183a68;
+        }
+
         .service-ltd {
-            --service-color: #66717d;
+            --service-color: #006edb;
         }
 
         .service-fast {
@@ -260,6 +264,11 @@
 
         .service-local {
             --service-color: #66717d;
+        }
+
+        .irregular-label {
+            color: #d84a7a;
+            font-weight: 800;
         }
 
         .reservation-link {
@@ -492,6 +501,7 @@
                     <label for="direction">方面</label>
                     <select id="direction" name="direction">
                         <option value="上り">上り</option>
+                        <option value="下り">下り</option>
                     </select>
                 </div>
                 <div>
@@ -530,7 +540,7 @@
                 </div>
             </div>
         </section>
-        <p class="note">※ 京急2100形（2ドア）上り列車・平日2026年11月24日改正／土休日2026年11月21日改正の掲載データです。</p>
+        <p class="note">※ 京急2100形（2ドア）上り・下り列車・平日2026年11月24日改正／土休日2026年11月21日改正の掲載データです。</p>
     </main>
 
     <script src="timetable.js"></script>
@@ -552,13 +562,61 @@
             "京急川崎", "京急蒲田", "平和島", "青物横丁", "品川"
         ];
 
-        [...KEIKYU_TIMETABLE.stations]
-            .sort((a, b) => stationUpboundOrder.indexOf(a) - stationUpboundOrder.indexOf(b))
-            .forEach((station) => {
+        const stationDownboundOrder = [
+            "品川", "青物横丁", "立会川", "平和島", "京急蒲田", "糀谷",
+            "大鳥居", "穴守稲荷", "天空橋", "羽田第３", "羽田第１・第２",
+            "京急川崎", "京急東神奈川", "神奈川新町", "横浜", "上大岡",
+            "金沢文庫", "金沢八景", "戸部", "京急富岡", "弘明寺",
+            "追浜", "ＹＲＰ野比", "京急久里浜", "堀ノ内", "新大津",
+            "京急大津", "北久里浜", "馬堀海岸", "浦賀", "汐入",
+            "横須賀中央", "三浦海岸", "三崎口"
+        ];
+
+        function getActiveTimetable() {
+            return KEIKYU_TIMETABLE.directions[directionSelect.value];
+        }
+
+        function getStationUnion() {
+            const upStations = KEIKYU_TIMETABLE.directions["上り"].stations;
+            const downStations = KEIKYU_TIMETABLE.directions["下り"].stations;
+            const mainLineOrder = [
+                "品川", "青物横丁", "立会川", "平和島", "京急蒲田",
+                "京急川崎", "京急鶴見", "京急東神奈町", "京急東神奈川",
+                "神奈川新町", "日ノ出町", "戸部", "横浜", "井土ヶ谷",
+                "弘明寺", "上大岡", "杉田", "京急富岡", "金沢文庫",
+                "金沢八景", "追浜", "京急田浦", "安針塚", "逸見",
+                "汐入", "横須賀中央", "堀ノ内", "馬堀海岸", "浦賀",
+                "京急大津", "馬堀海岸", "新大津", "北久里浜", "京急久里浜",
+                "ＹＲＰ野比", "京急長沢", "津久井浜", "三浦海岸", "三崎口",
+                "泉岳寺", "能見台"
+            ];
+            const allStations = new Set([...upStations, ...downStations]);
+            const ordered = mainLineOrder.filter((station) => allStations.has(station));
+            [...upStations, ...downStations].forEach((station) => {
+                if (!ordered.includes(station)) ordered.push(station);
+            });
+            return ordered;
+        }
+
+        function populateStations() {
+            stationDatalist.replaceChildren();
+            getStationUnion().forEach((station) => {
                 const option = document.createElement("option");
                 option.value = station;
                 stationDatalist.append(option);
             });
+        }
+
+        populateStations();
+
+        directionSelect.addEventListener("change", () => {
+            stationInput.value = "";
+            populateStations();
+            timetableBody.replaceChildren();
+            resultsTitle.textContent = "駅を選択してください";
+            emptyState.hidden = false;
+            emptyState.innerHTML = "<strong>時刻表を表示します</strong>駅名・方面・曜日を選んで検索してください。";
+        });
 
         function normalizeStation(value) {
             return value.trim().replace(/駅$/, "");
@@ -566,7 +624,7 @@
 
         function findStation(value) {
             const normalized = normalizeStation(value);
-            return KEIKYU_TIMETABLE.stations.find((station) =>
+            return getStationUnion().find((station) =>
                 station === normalized ||
                 station.replace(/駅$/, "") === normalized
             );
@@ -586,7 +644,8 @@
         }
 
         function getServiceClass(name) {
-            if (name.includes("ウィング")) return "service-wing";
+            if (name.includes("イブニング・ウィング")) return "service-evening-wing";
+            if (name.includes("モーニング・ウィング") || name.includes("ウィング")) return "service-wing";
             if (name.includes("特急→快特")) return "service-transition";
             if (name.includes("快特")) return "service-fast";
             if (name.includes("特急")) return "service-limited";
@@ -602,43 +661,78 @@
         }
 
         function getDisplayName(entry) {
-            if (!entry.name) return "列車";
+            if (!entry.name) return entry.train;
             if (entry.name.includes("ウィング") || /[A-Za-z]/.test(entry.name)) {
+                if (/[1-9][0-9]*号/.test(entry.name)) {
+                    return entry.name;
+                }
+                const suffix = entry.train.match(/(\d{2})[A-Za-z]?$/);
+                const number = suffix ? suffix[1] : entry.train;
+                if (entry.name.includes("ウィング") && !entry.name.includes("イブニング")) {
+                    return entry.name;
+                }
                 return entry.name;
+            }
+            if (["快特", "急行", "特急"].includes(entry.name)) {
+                const suffix = entry.train.match(/(\d{2})[A-Za-z]?$/);
+                const number = suffix ? suffix[1] : entry.train;
+                return `${entry.name}${number}号`;
             }
             const suffix = entry.train.match(/(\d{2})[A-Za-z]?$/);
             const number = suffix ? suffix[1] : entry.train;
             return `${entry.name.replace(/[A-Za-z]/g, "")}${number}号`;
         }
 
+        function isEveningWingEntry(dayType, entry) {
+            return dayType === "平日" && entry.name.includes("イブニング・ウィング");
+        }
+
+        function isMorningWingEntry(dayType, entry) {
+            return dayType === "平日" && entry.name.includes("モーニング・ウィング");
+        }
+
         function isWingSeatEntry(dayType, entry) {
-            if (entry.name.includes("ウィング") && entry.destination !== "京急久里浜") return true;
-            return dayType === "平日" &&
-                entry.name === "快特" &&
-                entry.destination !== "京急久里浜" &&
+            if (dayType !== "平日" || directionSelect.value !== "上り") return false;
+            return entry.name === "快特" &&
                 /05[A-Za-z]?$/.test(entry.train) &&
-                entry.train !== "905A";
+                entry.train !== "905A" &&
+                entry.train !== "1705A" &&
+                entry.destination !== "京急久里浜";
         }
 
         function getReservationUrl(entry) {
-            return entry.name.includes("ウィング")
-                ? "https://kquick.keikyu.co.jp/pc/ticket/stock/mwticket"
-                : "https://kquick.keikyu.co.jp/pc/ticket/stock/wsticket";
+            if (entry.name.includes("イブニング・ウィング")) {
+                return "https://kquick.keikyu.co.jp/sp/ticket/stock/wticket";
+            }
+            if (entry.name.includes("ウィング")) {
+                return "https://kquick.keikyu.co.jp/pc/ticket/stock/mwticket";
+            }
+            return "https://kquick.keikyu.co.jp/pc/ticket/stock/wsticket";
+        }
+
+        function isReservationVisible(station, entry) {
+            const route = getActiveTimetable().routes[`${dayTypeSelect.value}:${entry.train}`];
+            if (!route || !route.stops) return true;
+
+            const kaminOokaIndex = route.stops.findIndex((stop) => stop.station === "上大岡");
+            const stationIndex = route.stops.findIndex((stop) => stop.station === station);
+            if (kaminOokaIndex === -1 || stationIndex === -1) return true;
+            return stationIndex < kaminOokaIndex;
         }
 
         function isTerminalEntry(station, entry) {
-            const route = KEIKYU_TIMETABLE.routes[`${dayTypeSelect.value}:${entry.train}`];
+            const route = getActiveTimetable().routes[`${dayTypeSelect.value}:${entry.train}`];
             if (!route || !route.stops || route.stops.length === 0) return false;
             return route.stops[route.stops.length - 1].station === station;
         }
 
         function isOriginEntry(station, entry) {
-            const route = KEIKYU_TIMETABLE.routes[`${dayTypeSelect.value}:${entry.train}`];
+            const route = getActiveTimetable().routes[`${dayTypeSelect.value}:${entry.train}`];
             if (!route || !route.stops || route.stops.length === 0) return false;
             return route.stops[0].station === station;
         }
 
-        function toggleRoute(row, entry) {
+        function toggleRoute(row, entry, station) {
             const isOpen = row.classList.toggle("is-open");
             const existing = row.nextElementSibling;
             if (existing && existing.classList.contains("route-row")) {
@@ -646,7 +740,7 @@
             }
             if (!isOpen) return;
 
-            const route = KEIKYU_TIMETABLE.routes[`${dayTypeSelect.value}:${entry.train}`];
+            const route = getActiveTimetable().routes[`${dayTypeSelect.value}:${entry.train}`];
             const routeRow = document.createElement("tr");
             routeRow.className = "route-row";
             const routeCell = document.createElement("td");
@@ -684,7 +778,7 @@
                 routeCell.innerHTML = `
                     <div class="route-panel ${serviceClass}">
                         <div class="route-header">
-                            <strong>${getDisplayName(entry)}${isWingSeatEntry(dayTypeSelect.value, entry) ? `<br><span class="reservation-link">予約制・300円・<a href="${getReservationUrl(entry)}" target="_blank" rel="noopener noreferrer">予約サイトはこちら</a></span>` : ""}</strong>
+                            <strong>${getDisplayName(entry)}${entry.irregular ? ` <span class="irregular-label">${entry.irregular}</span>` : ""}${isMorningWingEntry(dayTypeSelect.value, entry) ? `<br><a class="reservation-link" href="${getReservationUrl(entry)}" target="_blank" rel="noopener noreferrer">予約サイトはこちら</a>` : isEveningWingEntry(dayTypeSelect.value, entry) ? `<br><span class="reservation-link">予約制・<a href="${getReservationUrl(entry)}" target="_blank" rel="noopener noreferrer">予約サイトはこちら</a></span>` : isReservationVisible(station, entry) && isWingSeatEntry(dayTypeSelect.value, entry) ? `<br><span class="reservation-link">予約制・300円・<a href="${getReservationUrl(entry)}" target="_blank" rel="noopener noreferrer">予約サイトはこちら</a></span>` : ""}</strong>
                             <span>停車駅 ${route.stops.length}駅</span>
                         </div>
                         <div class="route-list">${stops}</div>
@@ -711,7 +805,7 @@
             }
 
             const dayType = dayTypeSelect.value;
-            const entries = (KEIKYU_TIMETABLE.timetable[dayType][station] || [])
+            const entries = (getActiveTimetable().timetable[dayType][station] || [])
                 .filter((entry) => !isTerminalEntry(station, entry))
                 .filter((entry) => !isExcludedEntry(dayType, entry));
             resultsTitle.textContent = `${station}駅 ${directionSelect.value}（${dayType}）`;
@@ -719,7 +813,7 @@
 
             if (entries.length === 0) {
                 emptyState.hidden = false;
-                emptyState.innerHTML = "<strong>掲載列車がありません</strong>この曜日・駅には該当する2100形上り列車がありません。";
+                emptyState.innerHTML = `<strong>掲載列車がありません</strong>この曜日・駅には該当する2100形${directionSelect.value}列車がありません。`;
                 return;
             }
 
@@ -736,19 +830,31 @@
 
                 timeCell.innerHTML = `<div class="time-main">${entry.time}<span class="chevron">⌄</span></div>`;
                 nameCell.className = "service-name";
-                if (isWingSeatEntry(dayType, entry)) {
+                if (isMorningWingEntry(dayType, entry)) {
+                    nameCell.innerHTML = `${getDisplayName(entry)}<br><a class="reservation-link" href="${getReservationUrl(entry)}" target="_blank" rel="noopener noreferrer">予約サイトはこちら</a>`;
+                } else if (isReservationVisible(station, entry) && isEveningWingEntry(dayType, entry)) {
+                    nameCell.innerHTML = `${getDisplayName(entry)}<br><span>予約制・</span><a class="reservation-link" href="${getReservationUrl(entry)}" target="_blank" rel="noopener noreferrer">予約サイトはこちら</a>`;
+                } else if (isReservationVisible(station, entry) && isWingSeatEntry(dayType, entry)) {
                     nameCell.innerHTML = `${getDisplayName(entry)}<br><span>予約制・300円・一部特別車【ウィングシート】</span><br><a class="reservation-link" href="${getReservationUrl(entry)}" target="_blank" rel="noopener noreferrer">予約サイトはこちら</a>`;
+                } else if (entry.irregular) {
+                    nameCell.textContent = getDisplayName(entry);
+                    const irregularLabel = document.createElement("span");
+                    irregularLabel.className = "irregular-label";
+                    irregularLabel.textContent = entry.irregular;
+                    nameCell.append(document.createElement("br"), irregularLabel);
                 } else {
                     nameCell.textContent = getDisplayName(entry);
                 }
                 destinationCell.textContent = entry.destination;
-                remarkCell.textContent = isOriginEntry(station, entry)
-                    ? "当駅始発"
-                    : buildRemark(entry);
+                remarkCell.textContent = entry.irregular
+                    ? entry.irregular
+                    : isOriginEntry(station, entry)
+                        ? "当駅始発"
+                        : buildRemark(entry);
 
                 row.append(timeCell, nameCell, destinationCell, remarkCell);
                 row.addEventListener("click", () => {
-                    toggleRoute(row, entry);
+                    toggleRoute(row, entry, station);
                     row.setAttribute("aria-expanded", String(row.classList.contains("is-open")));
                 });
                 row.addEventListener("keydown", (event) => {
