@@ -692,12 +692,23 @@
         }
 
         function isWingSeatEntry(dayType, entry) {
-            if (dayType !== "平日" || directionSelect.value !== "上り") return false;
-            return entry.name === "快特" &&
-                /05[A-Za-z]?$/.test(entry.train) &&
-                entry.train !== "905A" &&
-                entry.train !== "1705A" &&
-                entry.destination !== "京急久里浜";
+            if (dayType !== "平日") return false;
+
+            if (directionSelect.value === "下り") {
+                return entry.name === "快特" &&
+                    /04[A-Za-z]?$/.test(entry.train) &&
+                    entry.train !== "1604A";
+            }
+
+            if (directionSelect.value === "上り") {
+                return entry.name === "快特" &&
+                    /05[A-Za-z]?$/.test(entry.train) &&
+                    entry.train !== "905A" &&
+                    entry.train !== "1705A" &&
+                    entry.destination !== "京急久里浜";
+            }
+
+            return false;
         }
 
         function getReservationUrl(entry) {
